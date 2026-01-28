@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- iOS PWA meta tags for fullscreen experience -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Jeu de Gages">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#111827">
+    <title>🎲 Jeu de Gages / Utmaningsspel</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @keyframes shake {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-15deg) scale(1.1); }
+            50% { transform: rotate(15deg) scale(1.2); }
+            75% { transform: rotate(-10deg) scale(1.1); }
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.5); }
+            50% { box-shadow: 0 0 40px rgba(239, 68, 68, 0.8); }
+        }
+        @keyframes gong-pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .dice-shake { animation: shake 0.5s ease-in-out; }
+        .card-glow { animation: pulse-glow 2s infinite; }
+        .gong-animation { animation: gong-pulse 0.3s ease-in-out 3; }
+        .gradient-gentil { background: linear-gradient(135deg, #10b981, #34d399); }
+        .gradient-hot { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
+        .gradient-hard { background: linear-gradient(135deg, #ef4444, #f87171); }
+        .lang-btn { transition: all 0.3s; }
+        .lang-btn.active { transform: scale(1.1); box-shadow: 0 0 15px rgba(236, 72, 153, 0.7); }
+        
+        /* Fullscreen optimized layout */
+        html, body {
+            height: 100%;
+            overflow: hidden;
+            overscroll-behavior: none;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        /* Safe area for iPhone notch */
+        .safe-area {
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+        }
+        
+        .fullscreen-layout {
+            height: 100vh;
+            height: 100dvh; /* Dynamic viewport height for mobile */
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .fullscreen-layout .section-game-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-height: 0;
+        }
+        
+        /* Mobile-first responsive adjustments */
+        @media (max-width: 768px) {
+            .mobile-compact {
+                padding: 0.25rem !important;
+                gap: 0.25rem !important;
+            }
+            .mobile-text-sm {
+                font-size: 0.75rem !important;
+            }
+            .mobile-text-base {
+                font-size: 0.875rem !important;
+            }
+            .mobile-p-2 {
+                padding: 0.5rem !important;
+            }
+            .mobile-gap-1 {
+                gap: 0.25rem !important;
+            }
+            .mobile-hidden {
+                display: none !important;
+            }
+        }
+        
+        /* Landscape mode on mobile */
+        @media (max-height: 500px) {
+            .landscape-compact {
+                padding: 0.25rem !important;
+                margin: 0 !important;
+            }
+            .landscape-small {
+                font-size: 0.7rem !important;
+                padding: 0.25rem 0.5rem !important;
+            }
+        }
+        
+        /* Hide scrollbars but allow scroll */
+        .scroll-hidden {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .scroll-hidden::-webkit-scrollbar {
+            display: none;
+        }
+        
+        /* Prevent pull-to-refresh */
+        body {
+            overscroll-behavior-y: contain;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white">
+    <div id="app" class="fullscreen-layout px-2 py-1 md:px-4 md:py-2 max-w-6xl mx-auto safe-area">
+        
+        <!-- Top Bar: Title, Language & Fullscreen -->
+        <div class="flex justify-between items-center mb-1 md:mb-2 flex-wrap gap-1">
+            <!-- Fullscreen Button -->
+            <button onclick="toggleFullscreen()" id="fullscreen-btn" class="px-2 py-1 md:px-3 rounded-full font-bold bg-purple-600 hover:bg-purple-500 flex items-center gap-1 transition-all hover:scale-105 text-xs md:text-sm">
+                <span id="fullscreen-icon">⛶</span> <span id="fullscreen-text" class="hidden sm:inline">Plein écran</span>
+            </button>
+            
+            <!-- Title -->
+            <h1 id="main-title" class="text-lg md:text-2xl lg:text-3xl font-bold bg-gradient-to-r from-pink-500 via-red-500 to-yellow-500 bg-clip-text text-transparent text-center flex-1">
+                🎲 Jeu de Gages
+            </h1>
+            
+            <!-- Language Selector -->
+            <div class="flex gap-1 md:gap-2">
+                <button onclick="setLanguage('fr')" id="lang-fr" class="lang-btn px-2 py-1 md:px-3 rounded-full font-bold bg-blue-600 hover:bg-blue-500 flex items-center gap-1 text-xs md:text-sm">
+                    🇫🇷 <span class="hidden sm:inline">FR</span>
+                </button>
+                <button onclick="setLanguage('sv')" id="lang-sv" class="lang-btn px-2 py-1 md:px-3 rounded-full font-bold bg-yellow-600 hover:bg-yellow-500 flex items-center gap-1 text-xs md:text-sm">
+                    🇸🇪 <span class="hidden sm:inline">SV</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="flex justify-center gap-1 md:gap-2 mb-1 md:mb-2">
+            <button onclick="showSection('game')" id="tab-game" class="tab-btn px-3 py-1 md:px-4 md:py-2 rounded-full font-semibold transition-all bg-gradient-to-r from-pink-500 to-red-500 text-xs md:text-sm">
+                🎮 <span class="hidden sm:inline" data-translate="tabPlayText">Jouer</span>
+            </button>
+            <button onclick="showSection('players')" id="tab-players" class="tab-btn px-3 py-1 md:px-4 md:py-2 rounded-full font-semibold transition-all bg-gray-700 hover:bg-gray-600 text-xs md:text-sm">
+                👥 <span class="hidden sm:inline" data-translate="tabPlayersText">Joueurs</span>
+            </button>
+            <button onclick="showSection('challenges')" id="tab-challenges" class="tab-btn px-3 py-1 md:px-4 md:py-2 rounded-full font-semibold transition-all bg-gray-700 hover:bg-gray-600 text-xs md:text-sm">
+                📝 <span class="hidden sm:inline" data-translate="tabChallengesText">Gages</span>
+            </button>
+        </div>
+
+        <!-- Section: Game -->
+        <section id="section-game" class="section section-game-content">
+            <!-- Player Turn & Difficulty in one row -->
+            <div class="flex flex-wrap justify-center items-center gap-2 md:gap-4 mb-1 md:mb-2">
+                <div class="flex items-center gap-1 md:gap-2">
+                    <span id="turn-label" class="text-gray-400 text-xs md:text-sm">Tour de :</span>
+                    <span id="current-player" class="text-lg md:text-2xl font-bold text-pink-400">-</span>
+                </div>
+                <div class="flex gap-1 md:gap-2">
+                    <button onclick="selectDifficulty('gentil')" id="btn-gentil" class="difficulty-btn px-2 py-1 md:px-4 md:py-2 rounded-xl font-bold gradient-gentil opacity-50 hover:opacity-100 transition-all text-xs md:text-sm">
+                        😇 <span class="hidden sm:inline">Gentil</span>
+                    </button>
+                    <button onclick="selectDifficulty('hot')" id="btn-hot" class="difficulty-btn px-2 py-1 md:px-4 md:py-2 rounded-xl font-bold gradient-hot opacity-50 hover:opacity-100 transition-all text-xs md:text-sm">
+                        🔥 <span class="hidden sm:inline">Hot</span>
+                    </button>
+                    <button onclick="selectDifficulty('hard')" id="btn-hard" class="difficulty-btn px-2 py-1 md:px-4 md:py-2 rounded-xl font-bold gradient-hard opacity-50 hover:opacity-100 transition-all text-xs md:text-sm">
+                        💀 <span class="hidden sm:inline">Hard</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Game Area: Challenge Card + Next Player Button -->
+            <div class="flex gap-2 md:gap-4 mb-1 md:mb-2 flex-1 min-h-0">
+                <!-- Challenge Card -->
+                <div id="challenge-card" class="bg-gray-800 rounded-2xl p-3 md:p-6 flex-1 flex flex-col items-center justify-center border-2 border-gray-700 overflow-hidden">
+                    <p class="text-gray-500 text-base md:text-xl text-center">Sélectionnez une difficulté !</p>
+                </div>
+                
+                <!-- Right Side: Next Player & Stop Game -->
+                <div class="flex flex-col gap-1 md:gap-2 justify-center">
+                    <button id="next-player-btn" onclick="nextPlayer()" class="px-3 py-3 md:px-6 md:py-6 bg-gradient-to-r from-pink-500 to-red-500 rounded-2xl text-sm md:text-lg font-bold hover:scale-105 transition-transform shadow-lg whitespace-nowrap">
+                        <span class="md:hidden">➡️</span>
+                        <span class="hidden md:inline">Joueur<br>Suivant ➡️</span>
+                    </button>
+                    <button id="stop-game-btn" onclick="stopGame()" class="px-3 py-2 md:px-6 md:py-4 bg-gradient-to-r from-gray-600 to-gray-700 rounded-2xl text-xs md:text-sm font-bold hover:scale-105 transition-transform shadow-lg border-2 border-red-500 hover:from-red-700 hover:to-red-800">
+                        🛑 <span class="hidden md:inline">Stop</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dice and Timer Controls - Compact Row -->
+            <div class="grid grid-cols-2 gap-2 md:gap-4">
+                <!-- Dice -->
+                <div class="bg-gray-800 rounded-xl p-2 md:p-3 flex items-center gap-2 md:gap-4">
+                    <div id="dice" class="text-3xl md:text-5xl cursor-pointer hover:scale-110 transition-transform" onclick="rollDice()">
+                        🎲
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h3 id="dice-title" class="text-xs md:text-sm font-bold mb-1 truncate">🎲 Dé</h3>
+                        <p id="dice-result" class="text-sm md:text-xl font-bold text-yellow-400 truncate">Cliquez!</p>
+                    </div>
+                    <button id="roll-btn" onclick="rollDice()" class="px-2 py-1 md:px-4 md:py-2 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-full font-semibold hover:scale-105 transition-transform text-xs md:text-sm hidden sm:block">
+                        Lancer
+                    </button>
+                </div>
+
+                <!-- Timer -->
+                <div class="bg-gray-800 rounded-xl p-2 md:p-3 flex items-center gap-2 md:gap-3">
+                    <div id="timer-display" class="text-xl md:text-4xl font-mono font-bold text-green-400 min-w-[50px] md:min-w-[100px]">
+                        00:00
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <div class="flex gap-1 flex-wrap">
+                            <button onclick="setTimerSeconds(15)" class="px-1 py-0.5 md:px-2 md:py-1 bg-purple-600 rounded text-xs hover:bg-purple-500 transition">15s</button>
+                            <button onclick="setTimerSeconds(30)" class="px-1 py-0.5 md:px-2 md:py-1 bg-purple-600 rounded text-xs hover:bg-purple-500 transition">30s</button>
+                            <button onclick="setTimer(1)" class="px-1 py-0.5 md:px-2 md:py-1 bg-blue-600 rounded text-xs hover:bg-blue-500 transition">1m</button>
+                            <button onclick="setTimer(2)" class="px-1 py-0.5 md:px-2 md:py-1 bg-blue-600 rounded text-xs hover:bg-blue-500 transition hidden sm:inline">2m</button>
+                            <button onclick="setTimer(3)" class="px-1 py-0.5 md:px-2 md:py-1 bg-blue-600 rounded text-xs hover:bg-blue-500 transition hidden sm:inline">3m</button>
+                        </div>
+                        <div class="flex gap-1">
+                            <button onclick="pauseTimer()" class="px-2 py-0.5 md:px-3 md:py-1 bg-yellow-600 rounded text-xs hover:bg-yellow-500 transition font-bold">⏸️</button>
+                            <button onclick="resetTimer()" class="px-2 py-0.5 md:px-3 md:py-1 bg-red-600 rounded text-xs hover:bg-red-500 transition font-bold">🔄</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section: Players -->
+        <section id="section-players" class="section hidden flex-1 overflow-auto scroll-hidden">
+            <div class="bg-gray-800 rounded-2xl p-4 md:p-6 mb-6">
+                <h3 id="players-title" class="text-xl md:text-2xl font-bold mb-4">👥 Gestion des Joueurs (2-4)</h3>
+                <div class="flex gap-2 mb-4">
+                    <input type="text" id="player-input" placeholder="Nom du joueur" maxlength="20"
+                        class="flex-1 px-3 py-2 md:px-4 md:py-3 rounded-xl bg-gray-700 border border-gray-600 focus:border-pink-500 focus:outline-none">
+                    <button id="add-player-btn" onclick="addPlayer()" class="px-4 py-2 md:px-6 md:py-3 bg-green-600 rounded-xl font-bold hover:bg-green-500 transition">
+                        +
+                    </button>
+                </div>
+                <ul id="players-list" class="space-y-2"></ul>
+            </div>
+        </section>
+
+        <!-- Section: Challenges -->
+        <section id="section-challenges" class="section hidden flex-1 overflow-auto scroll-hidden">
+            <div class="bg-gray-800 rounded-2xl p-4 md:p-6">
+                <h3 id="challenges-title" class="text-xl md:text-2xl font-bold mb-4">📝 Gestion des Gages</h3>
+                
+                <!-- Import from Excel -->
+                <div class="mb-4 p-3 md:p-4 bg-gray-700 rounded-xl">
+                    <h4 id="import-label" class="font-bold mb-2 md:mb-3 text-sm md:text-base">📥 Importer depuis Excel :</h4>
+                    <p id="import-help" class="text-xs md:text-sm text-gray-400 mb-2">Format: Colonnes A=gentil, B=hot, C=hard</p>
+                    <div class="flex gap-2 flex-wrap">
+                        <input type="file" id="excel-file" accept=".xlsx,.xls,.csv" class="flex-1 px-2 py-1 md:px-3 md:py-2 rounded-xl bg-gray-600 border border-gray-500 text-xs md:text-sm min-w-0">
+                        <button id="import-btn" onclick="importFromExcel()" class="px-2 py-1 md:px-4 md:py-2 bg-blue-600 rounded-xl font-bold hover:bg-blue-500 transition text-xs md:text-sm">
+                            📥
+                        </button>
+                        <button id="export-btn" onclick="exportToCSV()" class="px-2 py-1 md:px-4 md:py-2 bg-green-600 rounded-xl font-bold hover:bg-green-500 transition text-xs md:text-sm">
+                            📤
+                        </button>
+                        <button id="clear-challenges-btn" onclick="clearAllChallenges()" class="px-2 py-1 md:px-4 md:py-2 bg-red-600 rounded-xl font-bold hover:bg-red-500 transition text-xs md:text-sm">
+                            🗑️
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Add Challenge Form -->
+                <div class="mb-4 md:mb-6 p-3 md:p-4 bg-gray-700 rounded-xl">
+                    <h4 id="add-challenge-label" class="font-bold mb-2 md:mb-3 text-sm md:text-base">Ajouter un nouveau gage :</h4>
+                    <div class="grid gap-2 md:gap-3">
+                        <input type="text" id="challenge-input" placeholder="Description du gage..."
+                            class="w-full px-3 py-2 md:px-4 md:py-3 rounded-xl bg-gray-600 border border-gray-500 focus:border-pink-500 focus:outline-none text-sm md:text-base">
+                        <div class="flex gap-2 flex-wrap">
+                            <select id="challenge-difficulty" class="px-3 py-2 md:px-4 md:py-3 rounded-xl bg-gray-600 border border-gray-500 focus:outline-none text-sm md:text-base">
+                                <option id="opt-gentil" value="gentil">😇 Gentil</option>
+                                <option id="opt-hot" value="hot">🔥 Hot</option>
+                                <option id="opt-hard" value="hard">💀 Hard</option>
+                            </select>
+                            <button id="add-challenge-btn" onclick="addChallenge()" class="px-4 py-2 md:px-6 md:py-3 bg-green-600 rounded-xl font-bold hover:bg-green-500 transition text-sm md:text-base">
+                                + Ajouter
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Challenges Lists -->
+                <div class="space-y-4 md:space-y-6">
+                    <div>
+                        <h4 id="gentle-list-title" class="font-bold text-green-400 mb-2 text-sm md:text-base">😇 Gages Gentil</h4>
+                        <ul id="list-gentil" class="space-y-2"></ul>
+                    </div>
+                    <div>
+                        <h4 id="hot-list-title" class="font-bold text-yellow-400 mb-2 text-sm md:text-base">🔥 Gages Hot</h4>
+                        <ul id="list-hot" class="space-y-2"></ul>
+                    </div>
+                    <div>
+                        <h4 id="hard-list-title" class="font-bold text-red-400 mb-2 text-sm md:text-base">💀 Gages Hard</h4>
+                        <ul id="list-hard" class="space-y-2"></ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- iOS Install Banner (hidden by default) -->
+        <div id="ios-install-banner" class="hidden fixed bottom-0 left-0 right-0 bg-gradient-to-r from-purple-600 to-pink-600 p-3 text-center text-sm safe-area">
+            <p id="ios-install-text">📱 Pour un plein écran permanent : Partager ↑ → "Sur l'écran d'accueil"</p>
+            <button onclick="dismissIOSBanner()" class="absolute top-1 right-2 text-white">✕</button>
+        </div>
+
+    </div>
+
+    <script>
+        // Game State
+        let players = [];
+        let currentPlayerIndex = 0;
+        let selectedDifficulty = null;
+        let timerInterval = null;
+        let timerSeconds = 0;
+        let timerRunning = false;
+        let currentLang = 'fr';
+        let audioContext = null;
+        let isFullscreen = false;
+
+        // Initialize Audio Context (must be done after user interaction)
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        // Play GONG sound - deep resonant bell
+        function playGong() {
+            initAudio();
+            if (!audioContext) return;
+            
+            const currentTime = audioContext.currentTime;
+            
+            // Create multiple oscillators for rich gong sound
+            const frequencies = [65, 130, 195, 260, 390]; // Harmonics for gong
+            
+            frequencies.forEach((freq, index) => {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.value = freq;
+                oscillator.type = 'sine';
+                
+                // Volume decreases for higher harmonics
+                const volume = 0.4 / (index + 1);
+                
+                // Long decay like a real gong
+                gainNode.gain.setValueAtTime(volume, currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, currentTime + 4);
+                
+                oscillator.start(currentTime);
+                oscillator.stop(currentTime + 4);
+            });
+            
+            // Add a second strike after 1.5 seconds
+            setTimeout(() => {
+                const currentTime2 = audioContext.currentTime;
+                frequencies.forEach((freq, index) => {
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                    
+                    oscillator.frequency.value = freq;
+                    oscillator.type = 'sine';
+                    
+                    const volume = 0.3 / (index + 1);
+                    gainNode.gain.setValueAtTime(volume, currentTime2);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, currentTime2 + 3);
+                    
+                    oscillator.start(currentTime2);
+                    oscillator.stop(currentTime2 + 3);
+                });
+            }, 1500);
+            
+            // Add a third strike after 3 seconds
+            setTimeout(() => {
+                const currentTime3 = audioContext.currentTime;
+                frequencies.forEach((freq, index) => {
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                    
+                    oscillator.frequency.value = freq;
+                    oscillator.type = 'sine';
+                    
+                    const volume = 0.25 / (index + 1);
+                    gainNode.gain.setValueAtTime(volume, currentTime3);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, currentTime3 + 3);
+                    
+                    oscillator.start(currentTime3);
+                    oscillator.stop(currentTime3 + 3);
+                });
+            }, 3000);
+            
+            // Visual animation
+            const timerDisplay = document.getElementById('timer-display');
+            timerDisplay.classList.add('gong-animation');
+            setTimeout(() => timerDisplay.classList.remove('gong-animation'), 1000);
+        }
+
+        // Detect iOS
+        function isIOS() {
+            return /iPad|iPhone|iPod/.test(navigator.userAgent) || 
+                   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        }
+
+        // Detect if running as PWA (installed on home screen)
+        function isStandalone() {
+            return window.matchMedia('(display-mode: standalone)').matches || 
+                   window.navigator.standalone === true;
+        }
+
+        // Fullscreen toggle - with iOS fallback
+        function toggleFullscreen() {
+            if (isIOS()) {
+                // On iOS, show install banner instead
+                if (!isStandalone()) {
+                    const banner = document.getElementById('ios-install-banner');
+                    banner.classList.toggle('hidden');
+                } else {
+                    alert(currentLang === 'fr' ? 
+                        '✅ Vous êtes déjà en mode plein écran !' : 
+                        '✅ Du är redan i helskärmsläge!');
+                }
+                return;
+            }
+            
+            // Standard fullscreen API for other browsers
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                const elem = document.documentElement;
+                if (elem.requestFullscreen) {
+                    elem.requestFullscreen().catch(err => console.log('Fullscreen error:', err));
+                } else if (elem.webkitRequestFullscreen) {
+                    elem.webkitRequestFullscreen();
+                }
+                isFullscreen = true;
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                }
+                isFullscreen = false;
+            }
+            updateFullscreenButton();
+        }
+
+        // Dismiss iOS install banner
+        function dismissIOSBanner() {
+            document.getElementById('ios-install-banner').classList.add('hidden');
+            localStorage.setItem('ios-banner-dismissed', 'true');
+        }
+
+        // Show iOS banner on first visit
+        function checkIOSBanner() {
+            if (isIOS() && !isStandalone() && !localStorage.getItem('ios-banner-dismissed')) {
+                setTimeout(() => {
+                    document.getElementById('ios-install-banner').classList.remove('hidden');
+                }, 3000);
+            }
+        }
+
+        // Update fullscreen button text
+        function updateFullscreenButton() {
+            const icon = document.getElementById('fullscreen-icon');
+            const text = document.getElementById('fullscreen-text');
+            
+            if (isIOS()) {
+                icon.textContent = isStandalone() ? '✅' : '📱';
+                text.textContent = isStandalone() ? '' : t('fullscreen');
+            } else if (document.fullscreenElement || document.webkitFullscreenElement) {
+                icon.textContent = '⛶';
+                text.textContent = t('exitFullscreen');
+            } else {
+                icon.textContent = '⛶';
+                text.textContent = t('fullscreen');
+            }
+        }
+
+        // Listen for fullscreen changes
+        document.addEventListener('fullscreenchange', updateFullscreenButton);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+
+        // Translations
+        const translations = {
+            fr: {
+                title: "🎲 Jeu de Gages",
+                subtitle: "Oserez-vous relever les défis ?",
+                tabPlay: "🎮 Jouer",
+                tabPlayText: "Jouer",
+                tabPlayers: "👥 Joueurs",
+                tabPlayersText: "Joueurs",
+                tabChallenges: "📝 Gages",
+                tabChallengesText: "Gages",
+                turnOf: "Tour de :",
+                addPlayers: "Ajoutez des joueurs !",
+                gentle: "😇 Gentil",
+                hot: "🔥 Hot",
+                hard: "💀 Hard",
+                selectDifficulty: "Sélectionnez une difficulté !",
+                diceTitle: "🎲 Dé",
+                clickToRoll: "Cliquez!",
+                rollDice: "Lancer",
+                times: "fois !",
+                timerTitle: "⏱️ Chrono",
+                timeUp: "⏰ Temps écoulé !",
+                nextPlayer: "Joueur\nSuivant ➡️",
+                playersManagement: "👥 Gestion des Joueurs (2-4)",
+                playerPlaceholder: "Nom du joueur",
+                add: "+",
+                challengesManagement: "📝 Gestion des Gages",
+                addNewChallenge: "Ajouter un nouveau gage :",
+                challengePlaceholder: "Description du gage...",
+                addChallenge: "+ Ajouter",
+                gentleChallenges: "😇 Gages Gentil",
+                hotChallenges: "🔥 Gages Hot",
+                hardChallenges: "💀 Gages Hard",
+                maxPlayers: "Maximum 4 joueurs !",
+                editPrompt: "Modifier le gage:",
+                stopGame: "🛑 Stop",
+                confirmStop: "Voulez-vous vraiment arrêter le jeu ?",
+                gameOver: "🎲 Partie terminée !",
+                thankYou: "Merci d'avoir joué !",
+                fullscreen: "Plein écran",
+                exitFullscreen: "Quitter",
+                importLabel: "📥 Importer depuis Excel :",
+                importHelp: "Format: Colonnes A=gentil, B=hot, C=hard",
+                importBtn: "📥",
+                clearAll: "🗑️",
+                importSuccess: "✅ Import réussi ! {0} gages importés.",
+                importError: "❌ Erreur lors de l'import. Vérifiez le format du fichier.",
+                confirmClear: "Voulez-vous vraiment effacer tous les gages ?",
+                translating: "⏳ Traduction...",
+                translationNote: "Les questions ont été traduites automatiquement en suédois.",
+                exportBtn: "📤",
+                exportSuccess: "✅ Fichier exporté ! Sauvegardez-le sur pCloud.",
+                noQuestionsToExport: "Aucune question à exporter.",
+                iosInstall: "📱 Pour un plein écran permanent : Partager ↑ → \"Sur l'écran d'accueil\""
+            },
+            sv: {
+                title: "🎲 Utmaningsspel",
+                subtitle: "Vågar du anta utmaningarna?",
+                tabPlay: "🎮 Spela",
+                tabPlayText: "Spela",
+                tabPlayers: "👥 Spelare",
+                tabPlayersText: "Spelare",
+                tabChallenges: "📝 Utmaningar",
+                tabChallengesText: "Utmaningar",
+                turnOf: "Tur för:",
+                addPlayers: "Lägg till spelare!",
+                gentle: "😇 Snäll",
+                hot: "🔥 Het",
+                hard: "💀 Hard",
+                selectDifficulty: "Välj en svårighetsgrad!",
+                diceTitle: "🎲 Tärning",
+                clickToRoll: "Klicka!",
+                rollDice: "Kasta",
+                times: "gånger!",
+                timerTitle: "⏱️ Timer",
+                timeUp: "⏰ Tiden är ute!",
+                nextPlayer: "Nästa\nspelare ➡️",
+                playersManagement: "👥 Hantera spelare (2-4)",
+                playerPlaceholder: "Spelarens namn",
+                add: "+",
+                challengesManagement: "📝 Hantera utmaningar",
+                addNewChallenge: "Lägg till en ny utmaning:",
+                challengePlaceholder: "Beskrivning av utmaningen...",
+                addChallenge: "+ Lägg till",
+                gentleChallenges: "😇 Snälla utmaningar",
+                hotChallenges: "🔥 Heta utmaningar",
+                hardChallenges: "💀 Hard utmaningar",
+                maxPlayers: "Max 4 spelare!",
+                editPrompt: "Ändra utmaningen:",
+                stopGame: "🛑 Stopp",
+                confirmStop: "Vill du verkligen stoppa spelet?",
+                gameOver: "🎲 Spelet är slut!",
+                thankYou: "Tack för att du spelade!",
+                fullscreen: "Helskärm",
+                exitFullscreen: "Avsluta",
+                importLabel: "📥 Importera från Excel:",
+                importHelp: "Format: Kolumner A=gentil, B=hot, C=hard",
+                importBtn: "📥",
+                clearAll: "🗑️",
+                importSuccess: "✅ Import lyckades! {0} utmaningar importerade.",
+                importError: "❌ Fel vid import. Kontrollera filformatet.",
+                confirmClear: "Vill du verkligen radera alla utmaningar?",
+                translating: "⏳ Översätter...",
+                translationNote: "Frågorna har översatts automatiskt till franska.",
+                exportBtn: "📤",
+                exportSuccess: "✅ Fil exporterad! Spara den på pCloud.",
+                noQuestionsToExport: "Inga frågor att exportera.",
+                iosInstall: "📱 För permanent helskärm: Dela ↑ → \"Lägg till på hemskärmen\""
+            }
+        };
+
+        // Default Challenges (bilingual)
+        const defaultChallenges = {
+            fr: {
+                gentil: [
+                    "Fais ton plus beau sourire pendant 10 secondes",
+                    "Imite un animal choisi par les autres",
+                    "Raconte une blague",
+                    "Fais 10 squats",
+                    "Chante le refrain d'une chanson",
+                    "Fais un compliment à chaque joueur",
+                    "Danse pendant 30 secondes",
+                    "Mime un film que les autres doivent deviner"
+                ],
+                hot: [
+                    "Enlève un vêtement (chaussettes autorisées)",
+                    "Fais un massage des épaules à un joueur",
+                    "Embrasse la joue du joueur à ta gauche",
+                    "Fais une danse sensuelle pendant 30 sec",
+                    "Dis ton plus grand fantasme",
+                    "Laisse un joueur te dessiner sur le bras",
+                    "Fais le tour de la pièce en dansant sensuellement"
+                ],
+                hard: [
+                    "Bois un shot cul sec",
+                    "Laisse les autres choisir ta prochaine action",
+                    "Fais 20 pompes ou bois 2 shots",
+                    "Appelle un ex et dis-lui bonjour",
+                    "Poste une story embarrassante",
+                    "Mange quelque chose de piquant",
+                    "Reste en sous-vêtements pour 3 tours"
+                ]
+            },
+            sv: {
+                gentil: [
+                    "Ge ditt bästa leende i 10 sekunder",
+                    "Imitera ett djur som de andra väljer",
+                    "Berätta ett skämt",
+                    "Gör 10 squats",
+                    "Sjung refrängen till en låt",
+                    "Ge en komplimang till varje spelare",
+                    "Dansa i 30 sekunder",
+                    "Mima en film som de andra måste gissa"
+                ],
+                hot: [
+                    "Ta av ett plagg (strumpor tillåtna)",
+                    "Ge en axelmassage till en spelare",
+                    "Kyss kinden på spelaren till vänster",
+                    "Dansa sensuellt i 30 sekunder",
+                    "Berätta din största fantasi",
+                    "Låt en spelare rita på din arm",
+                    "Gå runt i rummet och dansa sensuellt"
+                ],
+                hard: [
+                    "Drick en shot i botten",
+                    "Låt de andra välja din nästa handling",
+                    "Gör 20 armhävningar eller drick 2 shots",
+                    "Ring ett ex och säg hej",
+                    "Lägg upp en pinsam story",
+                    "Ät något starkt",
+                    "Stanna i underkläder i 3 rundor"
+                ]
+            }
+        };
+
+        let challenges = {
+            gentil: [],
+            hot: [],
+            hard: []
+        };
+
+        // Initialize
+        function init() {
+            loadFromStorage();
+            updateLanguageUI();
+            renderPlayers();
+            renderChallenges();
+            updateCurrentPlayer();
+            checkIOSBanner();
+            
+            // Prevent bounce/scroll on iOS
+            document.body.addEventListener('touchmove', function(e) {
+                if (!e.target.closest('.scroll-hidden')) {
+                    // Allow scroll only in scrollable sections
+                }
+            }, { passive: true });
+        }
+
+        // Language functions
+        function setLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem('gages-lang', lang);
+            
+            const savedChallenges = localStorage.getItem(`gages-challenges-${lang}`);
+            if (savedChallenges) {
+                challenges = JSON.parse(savedChallenges);
+            } else {
+                challenges = JSON.parse(JSON.stringify(defaultChallenges[lang]));
+            }
+            
+            updateLanguageUI();
+            renderPlayers();
+            renderChallenges();
+            updateCurrentPlayer();
+            resetChallengeCard();
+        }
+
+        function t(key) {
+            return translations[currentLang][key] || key;
+        }
+
+        function updateLanguageUI() {
+            document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`lang-${currentLang}`).classList.add('active');
+            
+            document.getElementById('main-title').textContent = t('title');
+            document.getElementById('tab-game').innerHTML = `🎮 <span class="hidden sm:inline">${t('tabPlayText')}</span>`;
+            document.getElementById('tab-players').innerHTML = `👥 <span class="hidden sm:inline">${t('tabPlayersText')}</span>`;
+            document.getElementById('tab-challenges').innerHTML = `📝 <span class="hidden sm:inline">${t('tabChallengesText')}</span>`;
+            document.getElementById('turn-label').textContent = t('turnOf');
+            document.getElementById('btn-gentil').innerHTML = `😇 <span class="hidden sm:inline">Gentil</span>`;
+            document.getElementById('btn-hot').innerHTML = `🔥 <span class="hidden sm:inline">Hot</span>`;
+            document.getElementById('btn-hard').innerHTML = `💀 <span class="hidden sm:inline">Hard</span>`;
+            document.getElementById('dice-title').textContent = t('diceTitle');
+            document.getElementById('dice-result').textContent = t('clickToRoll');
+            document.getElementById('roll-btn').textContent = t('rollDice');
+            document.getElementById('next-player-btn').innerHTML = `<span class="md:hidden">➡️</span><span class="hidden md:inline">${t('nextPlayer').replace('\n', '<br>')}</span>`;
+            document.getElementById('players-title').textContent = t('playersManagement');
+            document.getElementById('player-input').placeholder = t('playerPlaceholder');
+            document.getElementById('add-player-btn').textContent = t('add');
+            document.getElementById('challenges-title').textContent = t('challengesManagement');
+            document.getElementById('add-challenge-label').textContent = t('addNewChallenge');
+            document.getElementById('challenge-input').placeholder = t('challengePlaceholder');
+            document.getElementById('add-challenge-btn').textContent = t('addChallenge');
+            document.getElementById('gentle-list-title').textContent = t('gentleChallenges');
+            document.getElementById('hot-list-title').textContent = t('hotChallenges');
+            document.getElementById('hard-list-title').textContent = t('hardChallenges');
+            document.getElementById('opt-gentil').textContent = t('gentle');
+            document.getElementById('opt-hot').textContent = t('hot');
+            document.getElementById('opt-hard').textContent = t('hard');
+            document.getElementById('stop-game-btn').innerHTML = `🛑 <span class="hidden md:inline">Stop</span>`;
+            document.getElementById('import-label').textContent = t('importLabel');
+            document.getElementById('import-help').textContent = t('importHelp');
+            document.getElementById('import-btn').textContent = t('importBtn');
+            document.getElementById('export-btn').textContent = t('exportBtn');
+            document.getElementById('clear-challenges-btn').textContent = t('clearAll');
+            document.getElementById('ios-install-text').textContent = t('iosInstall');
+            updateFullscreenButton();
+        }
+
+        // Storage
+        function saveToStorage() {
+            localStorage.setItem('gages-players', JSON.stringify(players));
+            localStorage.setItem(`gages-challenges-${currentLang}`, JSON.stringify(challenges));
+        }
+
+        function loadFromStorage() {
+            const savedLang = localStorage.getItem('gages-lang');
+            if (savedLang) currentLang = savedLang;
+            
+            const savedPlayers = localStorage.getItem('gages-players');
+            if (savedPlayers) players = JSON.parse(savedPlayers);
+            
+            const savedChallenges = localStorage.getItem(`gages-challenges-${currentLang}`);
+            if (savedChallenges) {
+                challenges = JSON.parse(savedChallenges);
+            } else {
+                challenges = JSON.parse(JSON.stringify(defaultChallenges[currentLang]));
+            }
+        }
+
+        // Navigation
+        function showSection(section) {
+            document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                b.classList.remove('bg-gradient-to-r', 'from-pink-500', 'to-red-500');
+                b.classList.add('bg-gray-700');
+            });
+            document.getElementById(`section-${section}`).classList.remove('hidden');
+            const activeTab = document.getElementById(`tab-${section}`);
+            activeTab.classList.remove('bg-gray-700');
+            activeTab.classList.add('bg-gradient-to-r', 'from-pink-500', 'to-red-500');
+        }
+
+        // Players Management
+        function addPlayer() {
+            const input = document.getElementById('player-input');
+            const name = input.value.trim();
+            if (name && players.length < 4) {
+                players.push(name);
+                input.value = '';
+                saveToStorage();
+                renderPlayers();
+                updateCurrentPlayer();
+            } else if (players.length >= 4) {
+                alert(t('maxPlayers'));
+            }
+        }
+
+        function removePlayer(index) {
+            players.splice(index, 1);
+            if (currentPlayerIndex >= players.length) currentPlayerIndex = 0;
+            saveToStorage();
+            renderPlayers();
+            updateCurrentPlayer();
+        }
+
+        function renderPlayers() {
+            const list = document.getElementById('players-list');
+            list.innerHTML = players.map((p, i) => `
+                <li class="flex justify-between items-center bg-gray-700 px-4 py-3 rounded-xl">
+                    <span class="text-lg">👤 ${p}</span>
+                    <button onclick="removePlayer(${i})" class="text-red-400 hover:text-red-300 font-bold text-xl">✕</button>
+                </li>
+            `).join('');
+        }
+
+        function updateCurrentPlayer() {
+            const display = document.getElementById('current-player');
+            display.textContent = players.length > 0 ? players[currentPlayerIndex] : t('addPlayers');
+        }
+
+        function nextPlayer() {
+            if (players.length > 0) {
+                currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+                updateCurrentPlayer();
+                resetChallengeCard();
+            }
+        }
+
+        // Challenges Management
+        function addChallenge() {
+            const input = document.getElementById('challenge-input');
+            const difficulty = document.getElementById('challenge-difficulty').value;
+            const text = input.value.trim();
+            if (text) {
+                challenges[difficulty].push(text);
+                input.value = '';
+                saveToStorage();
+                renderChallenges();
+            }
+        }
+
+        function removeChallenge(difficulty, index) {
+            challenges[difficulty].splice(index, 1);
+            saveToStorage();
+            renderChallenges();
+        }
+
+        function editChallenge(difficulty, index) {
+            const newText = prompt(t('editPrompt'), challenges[difficulty][index]);
+            if (newText !== null && newText.trim()) {
+                challenges[difficulty][index] = newText.trim();
+                saveToStorage();
+                renderChallenges();
+            }
+        }
+
+        function renderChallenges() {
+            ['gentil', 'hot', 'hard'].forEach(diff => {
+                const list = document.getElementById(`list-${diff}`);
+                list.innerHTML = challenges[diff].map((c, i) => `
+                    <li class="flex justify-between items-center bg-gray-700 px-3 py-2 md:px-4 md:py-3 rounded-xl gap-2 text-sm md:text-base">
+                        <span class="flex-1 break-words">${c}</span>
+                        <button onclick="editChallenge('${diff}', ${i})" class="text-blue-400 hover:text-blue-300 px-2">✏️</button>
+                        <button onclick="removeChallenge('${diff}', ${i})" class="text-red-400 hover:text-red-300 px-2">🗑️</button>
+                    </li>
+                `).join('');
+            });
+        }
+
+        // Difficulty Selection
+        function selectDifficulty(diff) {
+            selectedDifficulty = diff;
+            document.querySelectorAll('.difficulty-btn').forEach(b => b.classList.add('opacity-50'));
+            document.getElementById(`btn-${diff}`).classList.remove('opacity-50');
+            drawChallenge();
+        }
+
+        function drawChallenge() {
+            if (!selectedDifficulty || challenges[selectedDifficulty].length === 0) {
+                return;
+            }
+            const pool = challenges[selectedDifficulty];
+            const challenge = pool[Math.floor(Math.random() * pool.length)];
+            const card = document.getElementById('challenge-card');
+            
+            const gradients = {
+                gentil: 'from-green-600 to-emerald-500',
+                hot: 'from-orange-500 to-yellow-500',
+                hard: 'from-red-600 to-pink-500'
+            };
+            const emojis = { gentil: '😇', hot: '🔥', hard: '💀' };
+
+            card.innerHTML = `
+                <span class="text-4xl md:text-6xl mb-2 md:mb-4">${emojis[selectedDifficulty]}</span>
+                <p class="text-lg md:text-2xl lg:text-3xl font-bold text-center px-2 md:px-4">${challenge}</p>
+            `;
+            card.className = `bg-gradient-to-br ${gradients[selectedDifficulty]} rounded-2xl p-3 md:p-6 flex-1 flex flex-col items-center justify-center card-glow overflow-hidden`;
+        }
+
+        function resetChallengeCard() {
+            const card = document.getElementById('challenge-card');
+            card.innerHTML = `<p class="text-gray-500 text-base md:text-xl text-center">${t('selectDifficulty')}</p>`;
+            card.className = 'bg-gray-800 rounded-2xl p-3 md:p-6 flex-1 flex flex-col items-center justify-center border-2 border-gray-700 overflow-hidden';
+            selectedDifficulty = null;
+            document.querySelectorAll('.difficulty-btn').forEach(b => b.classList.add('opacity-50'));
+        }
+
+        // Dice
+        function rollDice() {
+            const dice = document.getElementById('dice');
+            const result = document.getElementById('dice-result');
+            dice.classList.add('dice-shake');
+            
+            let rolls = 0;
+            const interval = setInterval(() => {
+                result.textContent = Math.floor(Math.random() * 6) + 1;
+                rolls++;
+                if (rolls > 10) {
+                    clearInterval(interval);
+                    const finalRoll = Math.floor(Math.random() * 6) + 1;
+                    result.textContent = `${finalRoll} ${t('times')}`;
+                    dice.classList.remove('dice-shake');
+                }
+            }, 100);
+        }
+
+        // Timer
+        function setTimer(minutes) {
+            pauseTimer();
+            timerSeconds = minutes * 60;
+            updateTimerDisplay();
+            startTimer();
+        }
+
+        function setTimerSeconds(seconds) {
+            pauseTimer();
+            timerSeconds = seconds;
+            updateTimerDisplay();
+            startTimer();
+        }
+
+        function startTimer() {
+            initAudio();
+            if (!timerRunning && timerSeconds > 0) {
+                timerRunning = true;
+                timerInterval = setInterval(() => {
+                    timerSeconds--;
+                    updateTimerDisplay();
+                    if (timerSeconds <= 0) {
+                        pauseTimer();
+                        playGong();
+                        const display = document.getElementById('timer-display');
+                        display.classList.add('animate-pulse');
+                        setTimeout(() => {
+                            alert(t('timeUp'));
+                            display.classList.remove('animate-pulse');
+                        }, 500);
+                    }
+                }, 1000);
+            }
+        }
+
+        function pauseTimer() {
+            timerRunning = false;
+            clearInterval(timerInterval);
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            timerSeconds = 0;
+            updateTimerDisplay();
+        }
+
+        // Stop Game
+        function stopGame() {
+            if (confirm(t('confirmStop'))) {
+                pauseTimer();
+                timerSeconds = 0;
+                updateTimerDisplay();
+                
+                currentPlayerIndex = 0;
+                updateCurrentPlayer();
+                
+                document.getElementById('dice-result').textContent = t('clickToRoll');
+                
+                const card = document.getElementById('challenge-card');
+                card.innerHTML = `
+                    <span class="text-4xl md:text-6xl mb-2 md:mb-4">🏁</span>
+                    <p class="text-xl md:text-3xl font-bold text-center mb-2">${t('gameOver')}</p>
+                    <p class="text-base md:text-xl text-gray-200">${t('thankYou')}</p>
+                `;
+                card.className = 'bg-gradient-to-br from-purple-600 to-indigo-600 rounded-2xl p-3 md:p-6 flex-1 flex flex-col items-center justify-center overflow-hidden';
+                selectedDifficulty = null;
+                document.querySelectorAll('.difficulty-btn').forEach(b => b.classList.add('opacity-50'));
+            }
+        }
+
+        function updateTimerDisplay() {
+            const display = document.getElementById('timer-display');
+            const mins = Math.floor(timerSeconds / 60);
+            const secs = timerSeconds % 60;
+            display.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            
+            if (timerSeconds <= 10 && timerSeconds > 0) {
+                display.classList.remove('text-green-400');
+                display.classList.add('text-red-400');
+            } else {
+                display.classList.remove('text-red-400');
+                display.classList.add('text-green-400');
+            }
+        }
+
+        // Import from Excel/CSV
+        function importFromExcel() {
+            const fileInput = document.getElementById('excel-file');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert(currentLang === 'fr' ? 'Veuillez sélectionner un fichier.' : 'Välj en fil.');
+                return;
+            }
+
+            const reader = new FileReader();
+            
+            if (file.name.endsWith('.csv')) {
+                reader.onload = async function(e) {
+                    try {
+                        const text = e.target.result;
+                        await parseCSV(text);
+                    } catch (error) {
+                        alert(t('importError'));
+                    }
+                };
+                reader.readAsText(file);
+            } else {
+                const script = document.createElement('script');
+                script.src = 'https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js';
+                script.onload = function() {
+                    reader.onload = async function(e) {
+                        try {
+                            const data = new Uint8Array(e.target.result);
+                            const workbook = XLSX.read(data, { type: 'array' });
+                            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                            const csv = XLSX.utils.sheet_to_csv(firstSheet);
+                            await parseCSV(csv);
+                        } catch (error) {
+                            alert(t('importError'));
+                        }
+                    };
+                    reader.readAsArrayBuffer(file);
+                };
+                document.head.appendChild(script);
+            }
+        }
+
+        async function translateText(text, fromLang, toLang) {
+            const langPair = `${fromLang}|${toLang}`;
+            try {
+                const response = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${langPair}`);
+                const data = await response.json();
+                if (data.responseStatus === 200 && data.responseData.translatedText) {
+                    return data.responseData.translatedText;
+                }
+                return text;
+            } catch (error) {
+                console.error('Translation error:', error);
+                return text;
+            }
+        }
+
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                const nextChar = line[i + 1];
+                
+                if (inQuotes) {
+                    if (char === '"') {
+                        if (nextChar === '"') {
+                            current += '"';
+                            i++;
+                        } else {
+                            inQuotes = false;
+                        }
+                    } else {
+                        current += char;
+                    }
+                } else {
+                    if (char === '"') {
+                        inQuotes = true;
+                    } else if (char === ',' || char === ';' || char === '\t') {
+                        result.push(current.trim());
+                        current = '';
+                    } else {
+                        current += char;
+                    }
+                }
+            }
+            
+            result.push(current.trim());
+            return result;
+        }
+
+        async function parseCSV(text) {
+            const lines = text.split('\n').filter(line => line.trim());
+            let count = 0;
+            
+            const otherLang = currentLang === 'fr' ? 'sv' : 'fr';
+            const sourceLang = currentLang === 'fr' ? 'fr' : 'sv';
+            const targetLang = currentLang === 'fr' ? 'sv' : 'fr';
+            
+            let otherChallenges = JSON.parse(localStorage.getItem(`gages-challenges-${otherLang}`));
+            if (!otherChallenges) {
+                otherChallenges = JSON.parse(JSON.stringify(defaultChallenges[otherLang]));
+            }
+            
+            const importBtn = document.getElementById('import-btn');
+            const originalText = importBtn.textContent;
+            importBtn.textContent = t('translating');
+            importBtn.disabled = true;
+            importBtn.classList.add('opacity-50');
+            
+            const questionsToImport = { gentil: [], hot: [], hard: [] };
+            
+            lines.forEach(line => {
+                const cols = parseCSVLine(line);
+                
+                if (cols[0] && cols[0].length > 0) {
+                    questionsToImport.gentil.push(cols[0]);
+                }
+                if (cols[1] && cols[1].length > 0) {
+                    questionsToImport.hot.push(cols[1]);
+                }
+                if (cols[2] && cols[2].length > 0) {
+                    questionsToImport.hard.push(cols[2]);
+                }
+            });
+            
+            for (const difficulty of ['gentil', 'hot', 'hard']) {
+                for (const question of questionsToImport[difficulty]) {
+                    challenges[difficulty].push(question);
+                    count++;
+                    
+                    try {
+                        const translated = await translateText(question, sourceLang, targetLang);
+                        otherChallenges[difficulty].push(translated);
+                    } catch (e) {
+                        otherChallenges[difficulty].push(question);
+                    }
+                    
+                    importBtn.textContent = `⏳ ${count}`;
+                }
+            }
+            
+            localStorage.setItem(`gages-challenges-${currentLang}`, JSON.stringify(challenges));
+            localStorage.setItem(`gages-challenges-${otherLang}`, JSON.stringify(otherChallenges));
+            
+            importBtn.textContent = originalText;
+            importBtn.disabled = false;
+            importBtn.classList.remove('opacity-50');
+            
+            renderChallenges();
+            document.getElementById('excel-file').value = '';
+            alert(t('importSuccess').replace('{0}', count) + '\n\n' + t('translationNote'));
+        }
+
+        function clearAllChallenges() {
+            if (confirm(t('confirmClear'))) {
+                challenges = { gentil: [], hot: [], hard: [] };
+                saveToStorage();
+                renderChallenges();
+            }
+        }
+
+        function exportToCSV() {
+            const totalQuestions = challenges.gentil.length + challenges.hot.length + challenges.hard.length;
+            
+            if (totalQuestions === 0) {
+                alert(t('noQuestionsToExport'));
+                return;
+            }
+            
+            const maxRows = Math.max(
+                challenges.gentil.length,
+                challenges.hot.length,
+                challenges.hard.length
+            );
+            
+            let csvContent = "Gentil;Hot;Hard\n";
+            
+            for (let i = 0; i < maxRows; i++) {
+                const gentil = challenges.gentil[i] || "";
+                const hot = challenges.hot[i] || "";
+                const hard = challenges.hard[i] || "";
+                
+                const escapeCSV = (str) => {
+                    if (str.includes(';') || str.includes(',') || str.includes('"') || str.includes('\n')) {
+                        return '"' + str.replace(/"/g, '""') + '"';
+                    }
+                    return str;
+                };
+                
+                csvContent += `${escapeCSV(gentil)};${escapeCSV(hot)};${escapeCSV(hard)}\n`;
+            }
+            
+            const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `gages_${currentLang}_${new Date().toISOString().slice(0,10)}.csv`);
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            
+            alert(t('exportSuccess'));
+        }
+
+        // Enter key handlers
+        document.addEventListener('DOMContentLoaded', () => {
+            init();
+            document.getElementById('player-input').addEventListener('keypress', e => {
+                if (e.key === 'Enter') addPlayer();
+            });
+            document.getElementById('challenge-input').addEventListener('keypress', e => {
+                if (e.key === 'Enter') addChallenge();
+            });
+        });
+    </script>
+</body>
+</html>
